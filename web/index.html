@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>JTown Boombox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Prompt:wght@400;500;600;700&family=Noto+Sans+KR:wght@700&family=Noto+Sans+JP:wght@700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="https://w.soundcloud.com/player/api.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="lyrics.js"></script>
+  <script defer src="panel.js"></script>
+</head>
+<body>
+  <!-- lyrics drawn in the world around nearby boombox / speaker sources -->
+  <div id="fx"></div>
+  <!-- the players (off screen) -->
+  <div id="audio" aria-hidden="true"></div>
+
+  <!-- the boombox / floor speaker panel (owner) -->
+  <aside id="panel" hidden aria-labelledby="pTitle">
+    <header>
+      <div class="disc" id="disc"></div>
+      <div class="ht"><small id="pSub">JTOWN · BOOMBOX</small><h1 id="pTitle">วิทยุสะพายหลัง</h1></div>
+      <button class="x" id="close" title="ปิด (Esc)" aria-label="ปิด">×</button>
+    </header>
+
+    <div id="panelBody" class="panel-body">
+      <section class="now">
+        <div class="now-top"><span class="chip" id="stateChip">ยังไม่ได้เปิดเพลง</span><span class="chip ghost" id="lyricChip"></span></div>
+        <strong id="songTitle">วางลิงก์เพลงด้านล่าง</strong>
+        <div class="bar"><i id="bar"></i></div>
+        <div class="ctrl">
+          <button id="pauseBtn" class="btn" disabled>หยุดชั่วคราว</button>
+          <button id="skipBtn" class="btn" disabled>ข้ามเพลง</button>
+          <button id="stopBtn" class="btn" disabled>หยุดเพลง</button>
+        </div>
+      </section>
+
+      <form id="urlForm" class="url" autocomplete="off">
+        <label for="url">ลิงก์เพลง</label>
+        <div class="row"><input id="url" placeholder="https://youtu.be/..." spellcheck="false"><button id="playBtn" class="btn primary" type="submit">เล่น</button></div>
+        <small class="hint" id="pHint">YouTube, SoundCloud หรือลิงก์ไฟล์ .mp3 · คนในระยะ ~28 ม. ได้ยิน</small>
+      </form>
+
+      <section class="queue-sec">
+        <h2>คิวเพลง <span class="q-head-r"><em id="qCount">0 เพลง</em><button type="button" id="qClearBtn" class="q-clear" hidden>ล้างคิว</button></span></h2>
+        <div id="qList" class="q-list"><small class="hint">ไม่มีเพลงในคิว — จบเพลงนี้จะหยุดทันที (ไม่วนซ้ำ)</small></div>
+      </section>
+
+      <section>
+        <h2>ความดังวิทยุ <em id="volText"></em></h2>
+        <input type="range" id="vol" min="0" max="100" step="1">
+      </section>
+
+      <section>
+        <h2>ซิงก์เนื้อเพลง <em id="syncText">ตรงเวลา (0.0 วิ)</em></h2>
+        <div class="sync-row">
+          <button type="button" class="btn" data-sync="-2000">-2 วิ</button>
+          <button type="button" class="btn" data-sync="-500">-0.5 วิ</button>
+          <button type="button" class="btn" data-sync="0">รีเซ็ต</button>
+          <button type="button" class="btn" data-sync="500">+0.5 วิ</button>
+          <button type="button" class="btn" data-sync="2000">+2 วิ</button>
+        </div>
+        <small class="hint">ถ้าเนื้อขึ้นก่อนเสียงร้อง (คลิป MV มีอินโทร) กด -0.5 หรือ -2 วิ เพื่อหน่วงให้ตรงปาก</small>
+      </section>
+
+      <section>
+        <h2>สไตล์เนื้อเพลง</h2>
+        <div class="styles" id="styles"></div>
+      </section>
+
+      <section>
+        <h2>ชุดสี</h2>
+        <div class="pals" id="pals"></div>
+        <label class="gang" for="gangColor">สีของฉัน <input type="color" id="gangColor"> ใช้กับชุด "สีแก๊ง"</label>
+      </section>
+
+      <section class="mine">
+        <h2>ตั้งค่าของฉัน</h2>
+        <label for="others">เสียงวิทยุของคนอื่น <em id="othersText"></em></label>
+        <input type="range" id="others" min="0" max="100" step="1">
+        <label class="check"><input type="checkbox" id="showOthers"> เห็นเนื้อเพลงของคนอื่น</label>
+      </section>
+    </div>
+
+    <footer>
+      <span id="msg" role="status"></span>
+      <button id="removeBtn" class="btn danger">ถอดวิทยุ</button>
+    </footer>
+  </aside>
+</body>
+</html>
