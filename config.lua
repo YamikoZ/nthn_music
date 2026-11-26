@@ -71,4 +71,21 @@ Config.Text = {
     notFound = 'ไม่พบวิดีโอนี้ หรือถูกลบไปแล้ว',
     playError = 'เปิดเพลงนี้ไม่ได้',
     stoppedByAdmin = 'แอดมินหยุดเพลงของคุณ',
+
+    -- [nthn fix] listener mute: changes only what YOU hear
+    mutePrompt = '[E] ปิด / ลดเสียงเพลงนี้',
+    mutePromptOn = '[E] ปรับเสียงเพลงนี้ (ปิด/ลดไว้อยู่)',
+    muteTitleSpeaker = 'ลำโพงของ %s',
+    muteTitleBoombox = 'วิทยุของ %s',
+    muteOff = 'ปิดเสียง',
+    mute50 = 'เสียง 50%',
+    mute25 = 'เสียง 25%',
+    muteNorm = 'เสียงปกติ',
+    muteOffDone = 'ปิดเสียงเพลงนี้แล้ว (เฉพาะคุณที่ไม่ได้ยิน)',
+    mute50Done = 'ลดเสียงเพลงนี้เหลือ 50% แล้ว (เฉพาะคุณ)',
+    mute25Done = 'ลดเสียงเพลงนี้เหลือ 25% แล้ว (เฉพาะคุณ)',
+    muteNormDone = 'เปิดเสียงเพลงนี้ตามปกติแล้ว',
+    muteReset = 'คืนเสียงเพลงทุกตัวที่เคยปิด/ลดไว้แล้ว',
 }
+
+Config.MuteDist = 2.5            -- [nthn fix] metres: [E] near another player's boombox to mute / lower it for yourself

@@ -205,40 +205,135 @@ RegisterCommand('boomboxpos', function(_, args)
     print(('pos = vector3(%.3f, %.3f, %.3f), rot = vector3(%.1f, %.1f, %.1f),'):format(n[1], n[2], n[3], n[4], n[5], n[6]))
 end, false)
 
--- [E] interaction near our own placed floor speaker (uses custom J-Town ESX.TextUI / ESX.HideUI!) --------
-local speakerPromptShown = false
-local function setSpeakerPrompt(show)
-    if show == speakerPromptShown then return end
-    speakerPromptShown = show
-    if show then
-        ESX.TextUI(Config.Text.speakerPrompt, 'info')
-    else
-        ESX.HideUI()
+-- [nthn fix] listener volume: anyone can mute / lower another player's boombox or speaker FOR THEMSELVES only.
+-- Kept per owner (kind + character name) so it sticks when they pick the speaker up and place it again.
+local T = Config.Text
+local muted = {}          -- ['speaker|Name'] = 0.0 .. <1.0 (missing = normal volume)
+do
+    local ok, saved = pcall(json.decode, GetResourceKvpString('nthn_music:muted') or '')
+    if ok and type(saved) == 'table' then
+        for k, v in pairs(saved) do if tonumber(v) then muted[k] = tonumber(v) end end
     end
+end
+local function muteKey(st) return st and ((st.kind or '?') .. '|' .. tostring(st.name or st.owner)) end
+local function muteOf(st) local k = muteKey(st) return (k and muted[k]) or 1.0 end
+local function saveMuted() SetResourceKvp('nthn_music:muted', json.encode(muted)) end
+local function setMute(st, v)
+    local k = muteKey(st)
+    if not k then return end
+    muted[k] = (v < 1.0) and v or nil
+    saveMuted()
+    for id in pairs(audio) do audio[id] = -1 end   -- resend volumes
+end
+RegisterCommand('musicreset', function()
+    muted = {}
+    saveMuted()
+    for id in pairs(audio) do audio[id] = -1 end
+    ESX.ShowNotification(T.muteReset, 'success')
+end, false)
+
+local MUTE_OPTS = {
+    { v = 0.0,  icon = 'fas fa-volume-mute', title = T.muteOff,  msg = T.muteOffDone },
+    { v = 0.5,  icon = 'fas fa-volume-down', title = T.mute50,   msg = T.mute50Done },
+    { v = 0.25, icon = 'fas fa-volume-off',  title = T.mute25,   msg = T.mute25Done },
+    { v = 1.0,  icon = 'fas fa-volume-up',   title = T.muteNorm, msg = T.muteNormDone },
+}
+local wheelUntil = 0      -- a wheel of ours is open until then (time cap in case nthn_ui restarts meanwhile)
+local function openMuteWheel(id)
+    local st = boxes[id]
+    if not st then return end
+    local cur = muteOf(st)
+    local items = {}
+    for i, o in ipairs(MUTE_OPTS) do
+        items[i] = { icon = o.icon, title = o.title, disabled = math.abs(cur - o.v) < 0.001 }
+    end
+    local title = (st.kind == 'speaker' and T.muteTitleSpeaker or T.muteTitleBoombox):format(tostring(st.name or '?'))
+    wheelUntil = GetGameTimer() + 30000
+    local ok, opened = pcall(function()
+        return exports.nthn_ui:Wheel({ title = title, items = items }, function(i)
+            wheelUntil = 0
+            local o = i and MUTE_OPTS[i]
+            if not o then return end
+            setMute(boxes[id] or st, o.v)
+            ESX.ShowNotification(o.msg, 'info')
+        end)
+    end)
+    if not ok or not opened then
+        -- nthn_ui is not running: plain toggle mute / normal
+        wheelUntil = 0
+        local o = cur > 0.0 and MUTE_OPTS[1] or MUTE_OPTS[4]
+        setMute(st, o.v)
+        ESX.ShowNotification(o.msg, 'info')
+    end
+end
+
+--- nearest boombox / speaker of ANOTHER player that is playing (or that we turned down) within reach
+local function nearestOther(mine)
+    local best, bestD
+    for id, st in pairs(boxes) do
+        if st and st.owner ~= me and (st.song or muteOf(st) < 1.0) then
+            local d
+            if st.kind == 'speaker' then
+                if st.coords then
+                    d = #(vector3(st.coords.x, st.coords.y, st.coords.z) - mine)
+                    if d > (S.interactDist or 2.6) then d = nil end
+                end
+            else
+                local pid = GetPlayerFromServerId(st.owner)
+                local ped = pid ~= -1 and GetPlayerPed(pid) or 0
+                if ped ~= 0 then
+                    d = #(GetEntityCoords(ped) - mine)
+                    if d > (Config.MuteDist or 2.5) then d = nil end
+                end
+            end
+            if d and (not bestD or d < bestD) then best, bestD = id, d end
+        end
+    end
+    return best
+end
+
+-- [E] near our own placed floor speaker -> panel; near someone else's music -> mute wheel
+-- (uses custom J-Town ESX.TextUI / ESX.HideUI!)
+local promptShown = nil
+local function setPrompt(text)
+    if text == promptShown then return end
+    promptShown = text
+    if text then ESX.TextUI(text, 'info') else ESX.HideUI() end
 end
 
 CreateThread(function()
     local distLimit = S.interactDist or 2.6
     while true do
-        local sp = boxes[mySpeakerId()]
-        if sp and sp.coords and not panelOpen then
+        local wait = 600
+        if not panelOpen and GetGameTimer() >= wheelUntil then
             local mine = GetEntityCoords(PlayerPedId())
-            local d = #(vector3(sp.coords.x, sp.coords.y, sp.coords.z) - mine)
-            if d <= distLimit then
-                setSpeakerPrompt(true)
+            local sp = boxes[mySpeakerId()]
+            local ownD = (sp and sp.coords) and #(vector3(sp.coords.x, sp.coords.y, sp.coords.z) - mine) or nil
+            if ownD and ownD <= distLimit then
+                setPrompt(T.speakerPrompt)
+                wait = 0
                 if IsControlJustReleased(0, 38) then
-                    setSpeakerPrompt(false)
+                    setPrompt(nil)
                     openPanel(mySpeakerId())
                 end
-                Wait(0)
             else
-                setSpeakerPrompt(false)
-                Wait(d < 15.0 and 200 or 600)
+                local other = nearestOther(mine)
+                if other then
+                    setPrompt(muteOf(boxes[other]) < 1.0 and T.mutePromptOn or T.mutePrompt)
+                    wait = 0
+                    if IsControlJustReleased(0, 38) then
+                        setPrompt(nil)
+                        openMuteWheel(other)
+                    end
+                else
+                    setPrompt(nil)
+                    wait = (ownD and ownD < 15.0) and 200 or 300
+                end
             end
         else
-            setSpeakerPrompt(false)
-            Wait(600)
+            setPrompt(nil)
         end
+        Wait(wait)
     end
 end)
 
@@ -283,7 +378,7 @@ CreateThread(function()
             local song = st and st.song
             local vol = 0.0
             if song and not song.paused and active and d <= hearR then
-                vol = (st.volume or 0.6) * falloff(d, fullR, hearR) * (isMine and 1.0 or settings.others)
+                vol = (st.volume or 0.6) * falloff(d, fullR, hearR) * (isMine and 1.0 or settings.others * muteOf(st)) -- [nthn fix] per-source mute
             end
             if vol > 0.004 then
                 if not audio[id] or math.abs(audio[id] - vol) > 0.015 then
@@ -296,7 +391,7 @@ CreateThread(function()
             end
 
             if song and (song.lyrics == 'synced' or song.lyrics == 'plain') and active and d <= lyricR
-                and (isMine or settings.showOthers) then
+                and (isMine or (settings.showOthers and muteOf(st) > 0.0)) then -- [nthn fix] muted: no lyrics either
                 near[#near + 1] = { id = id, isSpeaker = isSpeaker, isMine = isMine, ped = ped, spVec = spVec, d = d }
             end
             if not st then boxes[id] = nil end
@@ -354,7 +449,7 @@ end)
 
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
-    setSpeakerPrompt(false)
+    setPrompt(nil)
     for id in pairs(props) do dropProp(id) end
     if panelOpen then SetNuiFocus(false, false) end
 end)
